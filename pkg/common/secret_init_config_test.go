@@ -102,6 +102,52 @@ func TestLoadSecretInitConfig(t *testing.T) {
 	}
 }
 
+func TestLoadSecretInitConfigDefaultRequestsStayWithinLimits(t *testing.T) {
+	tests := map[string]struct {
+		envVars           map[string]string
+		wantCPURequest    string
+		wantMemoryRequest string
+	}{
+		"defaults": {
+			wantCPURequest:    "100m",
+			wantMemoryRequest: "128Mi",
+		},
+		"lower limits cap the default requests": {
+			envVars:           map[string]string{SecretInitCPULimitEnvVar: "50m", SecretInitMemoryLimitEnvVar: "64Mi"},
+			wantCPURequest:    "50m",
+			wantMemoryRequest: "64Mi",
+		},
+		"higher limits leave the default requests": {
+			envVars:           map[string]string{SecretInitCPULimitEnvVar: "1", SecretInitMemoryLimitEnvVar: "512Mi"},
+			wantCPURequest:    "100m",
+			wantMemoryRequest: "128Mi",
+		},
+		"configured requests are kept": {
+			envVars: map[string]string{
+				SecretInitCPURequestEnvVar: "20m", SecretInitCPULimitEnvVar: "50m",
+				SecretInitMemoryRequestEnvVar: "64Mi", SecretInitMemoryLimitEnvVar: "128Mi",
+			},
+			wantCPURequest:    "20m",
+			wantMemoryRequest: "64Mi",
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			for key, value := range tt.envVars {
+				viper.Set(key, value)
+			}
+			t.Cleanup(viper.Reset)
+			SetSecretInitConfigDefaults()
+
+			secretInitConfig := LoadSecretInitConfig(map[string]string{})
+
+			assert.Equal(t, tt.wantCPURequest, secretInitConfig.CPURequest.String())
+			assert.Equal(t, tt.wantMemoryRequest, secretInitConfig.MemoryRequest.String())
+		})
+	}
+}
+
 // Admission requests load the config concurrently. Run with -race: loading must
 // not write to viper, or this reports a data race (and production webhooks crash
 // with "concurrent map read and map write").
