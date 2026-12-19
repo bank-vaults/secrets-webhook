@@ -49,7 +49,7 @@ func TestLoadSecretInitConfig(t *testing.T) {
 				ImagePullPolicy: "Always",
 				LogLevel:        "info",
 				CPURequest:      resource.MustParse("100m"),
-				MemoryRequest:   resource.MustParse("128Mi"),
+				MemoryRequest:   resource.MustParse("256Mi"),
 				CPULimit:        resource.MustParse("500m"),
 				MemoryLimit:     resource.MustParse("256Mi"),
 			},
@@ -110,7 +110,7 @@ func TestLoadSecretInitConfigDefaultRequestsStayWithinLimits(t *testing.T) {
 	}{
 		"defaults": {
 			wantCPURequest:    "100m",
-			wantMemoryRequest: "128Mi",
+			wantMemoryRequest: "256Mi",
 		},
 		"lower limits cap the default requests": {
 			envVars:           map[string]string{SecretInitCPULimitEnvVar: "50m", SecretInitMemoryLimitEnvVar: "64Mi"},
@@ -120,7 +120,7 @@ func TestLoadSecretInitConfigDefaultRequestsStayWithinLimits(t *testing.T) {
 		"higher limits leave the default requests": {
 			envVars:           map[string]string{SecretInitCPULimitEnvVar: "1", SecretInitMemoryLimitEnvVar: "512Mi"},
 			wantCPURequest:    "100m",
-			wantMemoryRequest: "128Mi",
+			wantMemoryRequest: "256Mi",
 		},
 		"configured requests are kept": {
 			envVars: map[string]string{

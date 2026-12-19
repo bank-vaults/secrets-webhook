@@ -109,7 +109,7 @@ func LoadSecretInitConfig(annotations map[string]string) SecretInitConfig {
 	if val, err := resource.ParseQuantity(viper.GetString(SecretInitMemoryRequestEnvVar)); err == nil {
 		secretInitConfig.MemoryRequest = val
 	} else {
-		secretInitConfig.MemoryRequest = defaultRequest("128Mi", secretInitConfig.MemoryLimit)
+		secretInitConfig.MemoryRequest = defaultRequest("256Mi", secretInitConfig.MemoryLimit)
 	}
 
 	return secretInitConfig
