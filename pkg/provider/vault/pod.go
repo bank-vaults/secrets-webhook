@@ -605,6 +605,7 @@ func (m *mutator) getInitContainers(originalContainers []corev1.Container, podSe
 			"SETGID",
 			"SETPCAP",
 			"SETUID",
+			"IPC_LOCK",
 		}
 
 		containers = append(containers, corev1.Container{
