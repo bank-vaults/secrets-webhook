@@ -75,6 +75,8 @@ const (
 	VaultAgentMemoryRequestAnnotation         = WebhookAnnotationPrefix + "vault-agent-memory-request"
 	VaultConfigfilePathAnnotation             = WebhookAnnotationPrefix + "vault-configfile-path"
 	VaultAgentEnvVariablesAnnotation          = WebhookAnnotationPrefix + "vault-agent-env-variables"
+	// Written by the webhook, not read from the object.
+	VaultAgentGeneratedConfigAnnotation = WebhookAnnotationPrefix + "vault-agent-generated-config"
 
 	// Consul template annotations
 	// ref: https://bank-vaults.dev/docs/mutating-webhook/consul-template/
@@ -123,6 +125,8 @@ const (
 	BaoAgentMemoryRequestAnnotation         = WebhookAnnotationPrefix + "bao-agent-memory-request"
 	BaoConfigfilePathAnnotation             = WebhookAnnotationPrefix + "bao-configfile-path"
 	BaoAgentEnvVariablesAnnotation          = WebhookAnnotationPrefix + "bao-agent-env-variables"
+	// Written by the webhook, not read from the object.
+	BaoAgentGeneratedConfigAnnotation = WebhookAnnotationPrefix + "bao-agent-generated-config"
 
 	// Consul template annotations
 	BaoConsulTemplateConfigmapAnnotation              = WebhookAnnotationPrefix + "bao-ct-configmap"
