@@ -124,6 +124,7 @@ The following table lists the configurable parameters of the Helm chart.
 | `secretInit.repository` | string | `"ghcr.io/bank-vaults/secret-init"` | Container image repo that contains the secret-init container |
 | `secretInit.tag` | string | `"v0.4.0"` | Container image tag for the secret-init container |
 | `env` | object | `{}` | Custom environment variables available to webhook |
+| `envRaw` | list | `[]` | Raw environment variables for the webhook, a list of EnvVar entries (allows `valueFrom`) |
 | `initContainers` | list | `[]` | Containers to run before the webhook containers are started |
 | `metrics.enabled` | bool | `false` | Enable metrics service for the webhook |
 | `metrics.port` | int | `8443` | Metrics service port |
