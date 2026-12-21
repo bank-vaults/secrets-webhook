@@ -41,6 +41,9 @@ func TestLoadWebhookConfig(t *testing.T) {
 				RegistrySkipVerifyAnnotationDeprecated:          "true",
 				MutateProbesAnnotationDeprecated:                "true",
 			},
+			envVars: map[string]string{
+				RegistryAllowObjectSkipVerifyEnvVar: "true",
+			},
 			webhookConfigWant: Config{
 				Mutate:                      false,
 				PspAllowPrivilegeEscalation: true,
@@ -63,6 +66,24 @@ func TestLoadWebhookConfig(t *testing.T) {
 			webhookConfigWant: Config{
 				Mutate: true,
 			},
+		},
+		{
+			name:              "Registry skip-verify annotation is ignored without operator opt-in",
+			annotations:       map[string]string{RegistrySkipVerifyAnnotation: "true"},
+			webhookConfigWant: Config{},
+		},
+		{
+			name:              "Deprecated registry skip-verify annotation is ignored without operator opt-in",
+			annotations:       map[string]string{RegistrySkipVerifyAnnotationDeprecated: "true"},
+			webhookConfigWant: Config{},
+		},
+		{
+			name:        "Registry skip-verify annotation applies with operator opt-in",
+			annotations: map[string]string{RegistrySkipVerifyAnnotation: "true"},
+			envVars: map[string]string{
+				RegistryAllowObjectSkipVerifyEnvVar: "true",
+			},
+			webhookConfigWant: Config{RegistrySkipVerify: true},
 		},
 	}
 

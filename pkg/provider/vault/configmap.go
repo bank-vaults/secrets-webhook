@@ -38,9 +38,10 @@ func (m *mutator) MutateConfigMap(ctx context.Context, mutateRequest provider.Co
 
 	injector := vaultinjector.NewSecretInjector(
 		vaultinjector.Config{
-			TransitKeyID:     m.config.TransitKeyID,
-			TransitPath:      m.config.TransitPath,
-			TransitBatchSize: m.config.TransitBatchSize,
+			TransitKeyID:        m.config.TransitKeyID,
+			TransitPath:         m.config.TransitPath,
+			TransitBatchSize:    m.config.TransitBatchSize,
+			UntrustedReferences: true,
 		}, m.client, nil /* vaultinjector.SecretRenewer */, m.logger)
 
 	mutateRequest.ConfigMap.Data, err = injector.GetDataFromVaultWithContext(ctx, mutateRequest.ConfigMap.Data)

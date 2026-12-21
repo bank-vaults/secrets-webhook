@@ -426,7 +426,9 @@ func loadConfig(obj metav1.Object) (Config, error) {
 		config.TransitBatchSize = viper.GetInt(common.VaultTransitBatchSizeEnvVar)
 	}
 
-	config.Token = viper.GetString(common.VaultTokenEnvVar)
+	if viper.GetBool(common.VaultCopyTokenToPodsEnvVar) {
+		config.Token = viper.GetString(common.VaultTokenEnvVar)
+	}
 
 	// parse resulting config.Role as potential template with fields of config
 	tmpl, err := template.New("vaultRole").Option("missingkey=error").Parse(config.Role)
@@ -498,6 +500,7 @@ func setDefaults() {
 	viper.SetDefault(common.VaultTransitKeyIDEnvVar, "")
 	viper.SetDefault(common.VaultTransitPathEnvVar, "")
 	viper.SetDefault(common.VaultTransitBatchSizeEnvVar, 25)
+	viper.SetDefault(common.VaultCopyTokenToPodsEnvVar, "true")
 
 	viper.AutomaticEnv()
 }

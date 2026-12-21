@@ -38,9 +38,10 @@ func (m *mutator) MutateConfigMap(ctx context.Context, mutateRequest provider.Co
 
 	injector := baoinjector.NewSecretInjector(
 		baoinjector.Config{
-			TransitKeyID:     m.config.TransitKeyID,
-			TransitPath:      m.config.TransitPath,
-			TransitBatchSize: m.config.TransitBatchSize,
+			TransitKeyID:        m.config.TransitKeyID,
+			TransitPath:         m.config.TransitPath,
+			TransitBatchSize:    m.config.TransitBatchSize,
+			UntrustedReferences: true,
 		}, m.client, nil /* baoinjector.SecretRenewer */, m.logger)
 
 	mutateRequest.ConfigMap.Data, err = injector.GetDataFromBaoWithContext(ctx, mutateRequest.ConfigMap.Data)

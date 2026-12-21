@@ -16,13 +16,16 @@ package vault
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	cmp "github.com/google/go-cmp/cmp"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
@@ -1990,6 +1993,56 @@ func Test_mutator_mutatePod_generatedAgentConfig(t *testing.T) {
 					},
 				},
 			})
+		})
+	}
+}
+
+func Test_mutator_mutatePod_webhookToken(t *testing.T) {
+	agent := map[string]string{appCommon.VaultAgentAnnotation: "true"}
+	tests := map[string]struct {
+		copyToPods  string
+		annotations map[string]string
+		wantInPod   bool
+	}{
+		"copied by default":                   {wantInPod: true},
+		"copied by default, agent":            {annotations: agent, wantInPod: true},
+		"not copied when switched off":        {copyToPods: "false"},
+		"not copied when switched off, agent": {copyToPods: "false", annotations: agent},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv("VAULT_COPY_TOKEN_TO_PODS", tt.copyToPods)
+			viper.Set(appCommon.VaultTokenEnvVar, "webhook-token")
+			t.Cleanup(viper.Reset)
+			SetDefaults()
+
+			pod := &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{Annotations: tt.annotations},
+				Spec: corev1.PodSpec{
+					Containers: []corev1.Container{{
+						Name:    "app",
+						Image:   "myimage",
+						Command: []string{"/bin/bash"},
+						Env:     []corev1.EnvVar{{Name: "SECRET", Value: "vault:secret/data/app#key"}},
+					}},
+				},
+			}
+			config, err := loadConfig(pod)
+			require.NoError(t, err)
+			mutator := mutator{config: &config, logger: slog.Default()}
+
+			err = mutator.MutatePod(t.Context(), provider.PodMutateRequest{
+				Pod:       pod,
+				K8sClient: fake.NewClientset(),
+				Registry:  &MockRegistry{},
+			})
+			require.NoError(t, err)
+
+			mutatedPod, err := json.Marshal(pod)
+			require.NoError(t, err)
+			require.Contains(t, string(mutatedPod), "/vault/secret-init")
+			assert.Equal(t, tt.wantInPod, strings.Contains(string(mutatedPod), "webhook-token"))
 		})
 	}
 }

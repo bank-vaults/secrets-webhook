@@ -85,6 +85,8 @@ env: {}
   # BAO_ADDR_ALLOWLIST: "https://bao.prod.svc:8300"
   # VAULT_ALLOW_OBJECT_SKIP_VERIFY: "false"
   # BAO_ALLOW_OBJECT_SKIP_VERIFY: "false"
+  # REGISTRY_ALLOW_OBJECT_SKIP_VERIFY: "false"
+  # REGISTRY_ALLOW_LOCAL_ADDR: "false"
   # VAULT_ALLOW_PRIVATE_ADDR: "false"
   # BAO_ALLOW_PRIVATE_ADDR: "false"
   # VAULT_CAPATH: /vault/tls
@@ -99,6 +101,11 @@ env: {}
 
   ## -- Define the webhook's role in Vault used for authentication, if not defined individually in resources by annotations
   # VAULT_ROLE: ""
+
+  ## -- Keep the webhook's own VAULT_TOKEN / BAO_TOKEN out of mutated pods, which then log in with their own identity.
+  ## Copied by default, the default will change. The webhook keeps using VAULT_TOKEN for Secrets, ConfigMaps and custom resources.
+  # VAULT_COPY_TOKEN_TO_PODS: "false"
+  # BAO_COPY_TOKEN_TO_PODS: "false"
 
   ## -- Cpu requests and limits for init-containers secret-init and copy-secret-init
   # SECRET_INIT_CPU_REQUEST: ""

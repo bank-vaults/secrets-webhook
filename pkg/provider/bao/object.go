@@ -35,9 +35,10 @@ func (m *mutator) MutateObject(ctx context.Context, mutateRequest provider.Objec
 	defer m.client.Close()
 
 	injector := baoinjector.NewSecretInjector(baoinjector.Config{
-		TransitKeyID:     m.config.TransitKeyID,
-		TransitPath:      m.config.TransitPath,
-		TransitBatchSize: m.config.TransitBatchSize,
+		TransitKeyID:        m.config.TransitKeyID,
+		TransitPath:         m.config.TransitPath,
+		TransitBatchSize:    m.config.TransitBatchSize,
+		UntrustedReferences: true,
 	}, m.client, nil, m.logger)
 
 	return traverseObject(ctx, mutateRequest.Object.Object, &injector)

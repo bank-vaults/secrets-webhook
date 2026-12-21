@@ -76,6 +76,11 @@ func (m *mutator) createAWSConfig(ctx context.Context, k8sClient kubernetes.Inte
 }
 
 func (m *mutator) createConfigUsingK8sSecretCredentials(ctx context.Context, k8sClient kubernetes.Interface, httpClient *http.Client) (*aws.Config, error) {
+	if err := m.config.validateCredentialsSecret(); err != nil {
+		common.AuthAttemptsErrors.WithLabelValues("aws", "config_error").Inc()
+		return nil, err
+	}
+
 	secret, err := m.getK8sSecretCredentials(ctx, k8sClient)
 	if err != nil {
 		common.AuthAttemptsErrors.WithLabelValues("aws", "kubernetes_error").Inc()

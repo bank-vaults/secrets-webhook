@@ -150,22 +150,24 @@ const (
 // ENVIRONMENT VARIABLES
 const (
 	// Webhook environment variables
-	PSPAllowPrivilegeEscalationEnvVar = "psp_allow_privilege_escalation"
-	RunAsNonRootEnvVar                = "run_as_non_root"
-	RunAsUserEnvVar                   = "run_as_user"
-	RunAsGroupEnvVar                  = "run_as_group"
-	ReadonlyRootFSEnvVar              = "readonly_root_fs"
-	RegistrySkipVerifyEnvVar          = "registry_skip_verify"
-	MutateConfigMapEnvVar             = "mutate_configmap"
-	DefaultImagePullSecretEnvVar      = "default_image_pull_secret"
-	DefaultImagePullSecretSAEnvVar    = "default_image_pull_secret_service_account"
-	DefaultImagePullSecretNSEnvVar    = "default_image_pull_secret_namespace"
-	TLSCertFileEnvVar                 = "tls_cert_file"
-	TLSPrivateKeyFileEnvVar           = "tls_private_key_file"
-	ListenAddressEnvVar               = "listen_address"
-	TelemetryListenAddressEnvVar      = "telemetry_listen_address"
-	LogLevelEnvVar                    = "log_level"
-	ProviderEnvVar                    = "provider"
+	PSPAllowPrivilegeEscalationEnvVar   = "psp_allow_privilege_escalation"
+	RunAsNonRootEnvVar                  = "run_as_non_root"
+	RunAsUserEnvVar                     = "run_as_user"
+	RunAsGroupEnvVar                    = "run_as_group"
+	ReadonlyRootFSEnvVar                = "readonly_root_fs"
+	RegistrySkipVerifyEnvVar            = "registry_skip_verify"
+	RegistryAllowObjectSkipVerifyEnvVar = "registry_allow_object_skip_verify"
+	RegistryAllowLocalAddrEnvVar        = "registry_allow_local_addr"
+	MutateConfigMapEnvVar               = "mutate_configmap"
+	DefaultImagePullSecretEnvVar        = "default_image_pull_secret"
+	DefaultImagePullSecretSAEnvVar      = "default_image_pull_secret_service_account"
+	DefaultImagePullSecretNSEnvVar      = "default_image_pull_secret_namespace"
+	TLSCertFileEnvVar                   = "tls_cert_file"
+	TLSPrivateKeyFileEnvVar             = "tls_private_key_file"
+	ListenAddressEnvVar                 = "listen_address"
+	TelemetryListenAddressEnvVar        = "telemetry_listen_address"
+	LogLevelEnvVar                      = "log_level"
+	ProviderEnvVar                      = "provider"
 
 	// Secret-init environment variables
 	SecretInitDaemonEnvVar          = "secret_init_daemon"
@@ -203,6 +205,7 @@ const (
 	VaultTransitPathEnvVar                = "vault_transit_path"
 	VaultTransitBatchSizeEnvVar           = "vault_transit_batch_size"
 	VaultTokenEnvVar                      = "vault_token"
+	VaultCopyTokenToPodsEnvVar            = "vault_copy_token_to_pods"
 	VaultSAEnvVar                         = "vault_serviceaccount"
 	VaultSATokenVolumeNameEnvVar          = "vault_service_account_token_volume_name"
 	VaultAddrAllowlistEnvVar              = "vault_addr_allowlist"
@@ -232,6 +235,7 @@ const (
 	BaoTransitPathEnvVar                = "bao_transit_path"
 	BaoTransitBatchSizeEnvVar           = "bao_transit_batch_size"
 	BaoTokenEnvVar                      = "bao_token"
+	BaoCopyTokenToPodsEnvVar            = "bao_copy_token_to_pods"
 	BaoSAEnvVar                         = "bao_serviceaccount"
 	BaoSATokenVolumeNameEnvVar          = "bao_service_account_token_volume_name"
 	BaoAddrAllowlistEnvVar              = "bao_addr_allowlist"
@@ -244,6 +248,8 @@ const (
 	AWSCredentialsNamespaceEnvVar  = "aws_credentials_namespace"
 	AWSCredentialsSecretNameEnvVar = "aws_credentials_secret_name"
 	AWSTLSSecretARNEnvVar          = "aws_tls_secret_arn"
+	// Insecure legacy opt-in: copies webhook-side AWS credentials into pods as plaintext.
+	AWSCopyCredentialsToPodsEnvVar = "aws_copy_credentials_to_pods"
 )
 
 // DEPRECATED ANNOTATIONS AND ENVIRONMENT VARIABLES

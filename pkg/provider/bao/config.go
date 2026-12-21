@@ -338,7 +338,9 @@ func LoadConfig(obj metav1.Object) (Config, error) {
 		config.TransitBatchSize = viper.GetInt(common.BaoTransitBatchSizeEnvVar)
 	}
 
-	config.Token = viper.GetString(common.BaoTokenEnvVar)
+	if viper.GetBool(common.BaoCopyTokenToPodsEnvVar) {
+		config.Token = viper.GetString(common.BaoTokenEnvVar)
+	}
 
 	// parse resulting config.Role as potential template with fields of Config
 	tmpl, err := template.New("baoRole").Option("missingkey=error").Parse(config.Role)
@@ -406,6 +408,7 @@ func setDefaults() {
 	viper.SetDefault(common.BaoTransitKeyIDEnvVar, "")
 	viper.SetDefault(common.BaoTransitPathEnvVar, "")
 	viper.SetDefault(common.BaoTransitBatchSizeEnvVar, 25)
+	viper.SetDefault(common.BaoCopyTokenToPodsEnvVar, "true")
 
 	viper.AutomaticEnv()
 }

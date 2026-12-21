@@ -23,6 +23,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/acm"
 	secretInitCommon "github.com/bank-vaults/secret-init/pkg/common"
+	"github.com/spf13/viper"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -201,35 +202,60 @@ func (m *mutator) MutateContainers(ctx context.Context, containers []corev1.Cont
 			})
 		}
 
-		config, err := m.createAWSConfig(ctx, k8sClient)
-		if err != nil {
-			return false, fmt.Errorf("failed to create AWS config: %w", err)
+		copyCredentials := viper.GetBool(appCommon.AWSCopyCredentialsToPodsEnvVar)
+		if m.config.LoadFromSecret {
+			if err := m.config.validateCredentialsSecret(); err != nil {
+				return false, err
+			}
+
+			switch {
+			case m.config.credentialsSecretInObjectNamespace():
+				container.Env = append(container.Env, m.credentialsSecretEnv()...)
+				copyCredentials = false
+
+			case !copyCredentials:
+				return false, fmt.Errorf(
+					"AWS credentials secret %s/%s is outside the pod's namespace and the webhook does not copy credentials into pods unless %s is set",
+					m.config.CredentialsNamespace, m.config.CredentialsSecretName, appCommon.AWSCopyCredentialsToPodsEnvVar,
+				)
+			}
 		}
 
-		creds, err := config.Credentials.Retrieve(ctx)
-		if err != nil {
-			return false, fmt.Errorf("failed to get AWS credentials: %w", err)
+		var config *aws.Config
+		if copyCredentials || m.config.TLSSecretARN != "" {
+			var err error
+			config, err = m.createAWSConfig(ctx, k8sClient)
+			if err != nil {
+				return false, fmt.Errorf("failed to create AWS config: %w", err)
+			}
 		}
 
-		if creds.AccessKeyID != "" {
-			container.Env = append(container.Env, corev1.EnvVar{
-				Name:  "AWS_ACCESS_KEY_ID",
-				Value: creds.AccessKeyID,
-			})
-		}
+		if copyCredentials {
+			creds, err := config.Credentials.Retrieve(ctx)
+			if err != nil {
+				return false, fmt.Errorf("failed to get AWS credentials: %w", err)
+			}
 
-		if creds.SecretAccessKey != "" {
-			container.Env = append(container.Env, corev1.EnvVar{
-				Name:  "AWS_SECRET_ACCESS_KEY",
-				Value: creds.SecretAccessKey,
-			})
-		}
+			if creds.AccessKeyID != "" {
+				container.Env = append(container.Env, corev1.EnvVar{
+					Name:  "AWS_ACCESS_KEY_ID",
+					Value: creds.AccessKeyID,
+				})
+			}
 
-		if creds.SessionToken != "" {
-			container.Env = append(container.Env, corev1.EnvVar{
-				Name:  "AWS_SESSION_TOKEN",
-				Value: creds.SessionToken,
-			})
+			if creds.SecretAccessKey != "" {
+				container.Env = append(container.Env, corev1.EnvVar{
+					Name:  "AWS_SECRET_ACCESS_KEY",
+					Value: creds.SecretAccessKey,
+				})
+			}
+
+			if creds.SessionToken != "" {
+				container.Env = append(container.Env, corev1.EnvVar{
+					Name:  "AWS_SESSION_TOKEN",
+					Value: creds.SessionToken,
+				})
+			}
 		}
 
 		if m.config.TLSSecretARN != "" {
@@ -307,6 +333,23 @@ func (m *mutator) MutateContainers(ctx context.Context, containers []corev1.Cont
 	}
 
 	return mutated, nil
+}
+
+func (m *mutator) credentialsSecretEnv() []corev1.EnvVar {
+	keyRef := func(key string, optional *bool) *corev1.EnvVarSource {
+		return &corev1.EnvVarSource{SecretKeyRef: &corev1.SecretKeySelector{
+			LocalObjectReference: corev1.LocalObjectReference{Name: m.config.CredentialsSecretName},
+			Key:                  key,
+			Optional:             optional,
+		}}
+	}
+	optional := true
+
+	return []corev1.EnvVar{
+		{Name: "AWS_ACCESS_KEY_ID", ValueFrom: keyRef("aws_access_key_id", nil)},
+		{Name: "AWS_SECRET_ACCESS_KEY", ValueFrom: keyRef("aws_secret_access_key", nil)},
+		{Name: "AWS_SESSION_TOKEN", ValueFrom: keyRef("aws_session_token", &optional)},
+	}
 }
 
 func lookForEnvFrom(ctx context.Context, k8sClient kubernetes.Interface, envFrom []corev1.EnvFromSource, ns string) ([]corev1.EnvVar, error) {

@@ -88,9 +88,9 @@ func LoadWebhookConfig(annotations map[string]string) Config {
 	}
 
 	if val, ok := annotations[RegistrySkipVerifyAnnotation]; ok {
-		config.RegistrySkipVerify, _ = strconv.ParseBool(val)
+		config.RegistrySkipVerify = ResolveObjectSkipVerify(val, RegistryAllowObjectSkipVerifyEnvVar, RegistrySkipVerifyEnvVar)
 	} else if val, ok := annotations[RegistrySkipVerifyAnnotationDeprecated]; ok {
-		config.RegistrySkipVerify, _ = strconv.ParseBool(val)
+		config.RegistrySkipVerify = ResolveObjectSkipVerify(val, RegistryAllowObjectSkipVerifyEnvVar, RegistrySkipVerifyEnvVar)
 	} else {
 		config.RegistrySkipVerify, _ = strconv.ParseBool(viper.GetString(RegistrySkipVerifyEnvVar))
 	}
@@ -117,6 +117,8 @@ func SetConfigDefaults() {
 	viper.SetDefault(RunAsGroupEnvVar, "0")
 	viper.SetDefault(ReadonlyRootFSEnvVar, "false")
 	viper.SetDefault(RegistrySkipVerifyEnvVar, "false")
+	viper.SetDefault(RegistryAllowObjectSkipVerifyEnvVar, "false")
+	viper.SetDefault(RegistryAllowLocalAddrEnvVar, "false")
 	viper.SetDefault(MutateConfigMapEnvVar, "false")
 	viper.SetDefault(DefaultImagePullSecretEnvVar, "")
 	viper.SetDefault(DefaultImagePullSecretSAEnvVar, "")

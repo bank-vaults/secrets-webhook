@@ -35,9 +35,10 @@ func (m *mutator) MutateObject(ctx context.Context, mutateRequest provider.Objec
 	defer m.client.Close()
 
 	injector := vaultinjector.NewSecretInjector(vaultinjector.Config{
-		TransitKeyID:     m.config.TransitKeyID,
-		TransitPath:      m.config.TransitPath,
-		TransitBatchSize: m.config.TransitBatchSize,
+		TransitKeyID:        m.config.TransitKeyID,
+		TransitPath:         m.config.TransitPath,
+		TransitBatchSize:    m.config.TransitBatchSize,
+		UntrustedReferences: true,
 	}, m.client, nil, m.logger)
 
 	return traverseObject(ctx, mutateRequest.Object.Object, &injector)
@@ -81,7 +82,7 @@ func traverseObject(ctx context.Context, o interface{}, injector *vaultinjector.
 			}
 
 		case map[string]interface{}, []interface{}:
-			err := traverseObject(ctx,e.Get(), injector)
+			err := traverseObject(ctx, e.Get(), injector)
 			if err != nil {
 				return err
 			}

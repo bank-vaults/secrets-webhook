@@ -47,9 +47,10 @@ func (m *mutator) MutateSecret(ctx context.Context, mutateRequest provider.Secre
 	defer m.client.Close()
 
 	injector := vaultinjector.NewSecretInjector(vaultinjector.Config{
-		TransitKeyID:     m.config.TransitKeyID,
-		TransitPath:      m.config.TransitPath,
-		TransitBatchSize: m.config.TransitBatchSize,
+		TransitKeyID:        m.config.TransitKeyID,
+		TransitPath:         m.config.TransitPath,
+		TransitBatchSize:    m.config.TransitBatchSize,
+		UntrustedReferences: true,
 	}, m.client, nil, m.logger)
 
 	if value, ok := mutateRequest.Secret.Data[corev1.DockerConfigJsonKey]; ok {

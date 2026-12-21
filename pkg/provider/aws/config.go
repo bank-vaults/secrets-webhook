@@ -15,6 +15,7 @@
 package aws
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/spf13/viper"
@@ -23,10 +24,7 @@ import (
 	"github.com/bank-vaults/secrets-webhook/pkg/common"
 )
 
-const (
-	defaultCredentialsNamespace  = "default"
-	defaultCredentialsSecretName = "aws-credentials"
-)
+const defaultCredentialsSecretName = "aws-credentials"
 
 type Config struct {
 	ObjectNamespace       string
@@ -61,15 +59,13 @@ func loadConfig(obj metav1.Object) *Config {
 	} else if viper.IsSet(common.AWSCredentialsNamespaceEnvVar) {
 		config.CredentialsNamespace = viper.GetString(common.AWSCredentialsNamespaceEnvVar)
 	} else {
-		config.CredentialsNamespace = defaultCredentialsNamespace
+		config.CredentialsNamespace = config.ObjectNamespace
 	}
 
 	if val, ok := annotations[common.AWSCredentialsSecretNameAnnotation]; ok {
 		config.CredentialsSecretName = val
-	} else if viper.IsSet(common.AWSCredentialsSecretNameEnvVar) {
-		config.CredentialsSecretName = viper.GetString(common.AWSCredentialsSecretNameEnvVar)
 	} else {
-		config.CredentialsSecretName = defaultCredentialsSecretName
+		config.CredentialsSecretName = operatorCredentialsSecretName()
 	}
 
 	if val, ok := annotations[common.AWSTLSSecretARNAnnotation]; ok {
@@ -79,4 +75,34 @@ func loadConfig(obj metav1.Object) *Config {
 	}
 
 	return &config
+}
+
+func operatorCredentialsSecretName() string {
+	if viper.IsSet(common.AWSCredentialsSecretNameEnvVar) {
+		return viper.GetString(common.AWSCredentialsSecretNameEnvVar)
+	}
+
+	return defaultCredentialsSecretName
+}
+
+func (c *Config) credentialsSecretInObjectNamespace() bool {
+	return c.CredentialsNamespace == c.ObjectNamespace
+}
+
+// validateCredentialsSecret keeps objects from selecting a credentials secret of another namespace.
+func (c *Config) validateCredentialsSecret() error {
+	if c.credentialsSecretInObjectNamespace() {
+		return nil
+	}
+
+	if viper.IsSet(common.AWSCredentialsNamespaceEnvVar) &&
+		c.CredentialsNamespace == viper.GetString(common.AWSCredentialsNamespaceEnvVar) &&
+		c.CredentialsSecretName == operatorCredentialsSecretName() {
+		return nil
+	}
+
+	return fmt.Errorf(
+		"AWS credentials secret %s/%s is not allowed: it must be in the object's namespace or be the secret configured on the webhook",
+		c.CredentialsNamespace, c.CredentialsSecretName,
+	)
 }

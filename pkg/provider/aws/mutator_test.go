@@ -42,7 +42,7 @@ func TestNewVaultClientMetrics(t *testing.T) {
 		{
 			name: "successful aws config with secret",
 			config: Config{
-				CredentialsNamespace:  defaultCredentialsNamespace,
+				CredentialsNamespace:  "default",
 				CredentialsSecretName: defaultCredentialsSecretName,
 			},
 			setupK8s: func(t *testing.T) *fake.Clientset {
