@@ -22,6 +22,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -339,7 +340,84 @@ func TestPodMutation(t *testing.T) {
 		}).
 		Feature()
 
-	testenv.Test(t, deploymentVault, deploymentSeccontextVault, deploymentTemplatingVault, deploymentInitSeccontextVault)
+	deploymentInitUseAgentSeccontextVault := applyResource(features.New("deployment-init-useagent-seccontext-vault"), "deployment-init-useagent-seccontext-vault.yaml").
+		Assess("available", func(ctx context.Context, t *testing.T, cfg *envconf.Config) context.Context {
+			deployment := &appsv1.Deployment{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-deployment-init-useagent-seccontext-vault", Namespace: cfg.Namespace()},
+			}
+
+			err := wait.For(conditions.New(cfg.Client().Resources()).DeploymentConditionMatch(deployment, appsv1.DeploymentAvailable, v1.ConditionTrue), wait.WithTimeout(defaultTimeout))
+			require.NoError(t, err)
+
+			return ctx
+		}).
+		Assess("agent init container ran with the expected security context", func(ctx context.Context, t *testing.T, cfg *envconf.Config) context.Context {
+			r := cfg.Client().Resources()
+			pods := &v1.PodList{}
+
+			err := r.List(ctx, pods, resources.WithLabelSelector("app.kubernetes.io/name=test-deployment-init-useagent-seccontext-vault"))
+			require.NoError(t, err)
+			require.NotEmpty(t, pods.Items, "no pods found")
+
+			err = wait.For(conditions.New(r).ContainersReady(&pods.Items[0]), wait.WithTimeout(defaultTimeout))
+			require.NoError(t, err)
+
+			securityContext := pods.Items[0].Spec.InitContainers[0].SecurityContext
+			require.NotNil(t, securityContext.RunAsNonRoot)
+			assert.Equal(t, true, *securityContext.RunAsNonRoot)
+			require.NotNil(t, securityContext.RunAsUser)
+			assert.Equal(t, int64(1000), *securityContext.RunAsUser)
+			require.NotNil(t, securityContext.RunAsGroup)
+			assert.Equal(t, int64(1000), *securityContext.RunAsGroup)
+			require.NotNil(t, securityContext.Capabilities)
+			assert.Equal(t, []v1.Capability{"CHOWN", "SETFCAP", "SETGID", "SETPCAP", "SETUID", "IPC_LOCK"}, securityContext.Capabilities.Add)
+
+			return ctx
+		}).
+		Feature()
+
+	deploymentAgentGeneratedConfigVault := applyResource(features.New("deployment-agent-generated-config-vault"), "deployment-agent-generated-config-vault.yaml").
+		Assess("available", func(ctx context.Context, t *testing.T, cfg *envconf.Config) context.Context {
+			deployment := &appsv1.Deployment{
+				ObjectMeta: metav1.ObjectMeta{Name: "test-deployment-agent-generated-config-vault", Namespace: cfg.Namespace()},
+			}
+
+			err := wait.For(conditions.New(cfg.Client().Resources()).DeploymentConditionMatch(deployment, appsv1.DeploymentAvailable, v1.ConditionTrue), wait.WithTimeout(defaultTimeout))
+			require.NoError(t, err)
+
+			return ctx
+		}).
+		Assess("secret value is injected", func(ctx context.Context, t *testing.T, cfg *envconf.Config) context.Context {
+			r := cfg.Client().Resources()
+			pods := &v1.PodList{}
+
+			err := r.List(ctx, pods, resources.WithLabelSelector("app.kubernetes.io/name=test-deployment-agent-generated-config-vault"))
+			require.NoError(t, err)
+			require.NotEmpty(t, pods.Items, "no pods found")
+
+			err = wait.For(conditions.New(r).ContainersReady(&pods.Items[0]), wait.WithTimeout(defaultTimeout))
+			require.NoError(t, err)
+
+			containerLogs := getLogsFromContainer(t, ctx, cfg, pods.Items[0].Name, pods.Items[0].Spec.Containers[0].Name)
+			assert.Contains(t, containerLogs, "AWS_SECRET_ACCESS_KEY=s3cr3t")
+
+			return ctx
+		}).
+		Assess("no agent ConfigMap is created", func(ctx context.Context, t *testing.T, cfg *envconf.Config) context.Context {
+			configMaps := &v1.ConfigMapList{}
+
+			err := cfg.Client().Resources().List(ctx, configMaps)
+			require.NoError(t, err)
+
+			for _, configMap := range configMaps.Items {
+				assert.False(t, strings.HasSuffix(configMap.Name, "-vault-agent-config"), "unexpected ConfigMap %s/%s", configMap.Namespace, configMap.Name)
+			}
+
+			return ctx
+		}).
+		Feature()
+
+	testenv.Test(t, deploymentVault, deploymentSeccontextVault, deploymentTemplatingVault, deploymentInitSeccontextVault, deploymentInitUseAgentSeccontextVault, deploymentAgentGeneratedConfigVault)
 }
 
 func applyResource(builder *features.FeatureBuilder, file string) *features.FeatureBuilder {

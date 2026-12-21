@@ -49,7 +49,7 @@ func TestLoadSecretInitConfig(t *testing.T) {
 				ImagePullPolicy: "Always",
 				LogLevel:        "info",
 				CPURequest:      resource.MustParse("100m"),
-				MemoryRequest:   resource.MustParse("128Mi"),
+				MemoryRequest:   resource.MustParse("256Mi"),
 				CPULimit:        resource.MustParse("500m"),
 				MemoryLimit:     resource.MustParse("256Mi"),
 			},
@@ -98,6 +98,52 @@ func TestLoadSecretInitConfig(t *testing.T) {
 
 			secretInitConfig := LoadSecretInitConfig(ttp.annotations)
 			assert.Equal(t, ttp.secretInitConfigWant, secretInitConfig)
+		})
+	}
+}
+
+func TestLoadSecretInitConfigDefaultRequestsStayWithinLimits(t *testing.T) {
+	tests := map[string]struct {
+		envVars           map[string]string
+		wantCPURequest    string
+		wantMemoryRequest string
+	}{
+		"defaults": {
+			wantCPURequest:    "100m",
+			wantMemoryRequest: "256Mi",
+		},
+		"lower limits cap the default requests": {
+			envVars:           map[string]string{SecretInitCPULimitEnvVar: "50m", SecretInitMemoryLimitEnvVar: "64Mi"},
+			wantCPURequest:    "50m",
+			wantMemoryRequest: "64Mi",
+		},
+		"higher limits leave the default requests": {
+			envVars:           map[string]string{SecretInitCPULimitEnvVar: "1", SecretInitMemoryLimitEnvVar: "512Mi"},
+			wantCPURequest:    "100m",
+			wantMemoryRequest: "256Mi",
+		},
+		"configured requests are kept": {
+			envVars: map[string]string{
+				SecretInitCPURequestEnvVar: "20m", SecretInitCPULimitEnvVar: "50m",
+				SecretInitMemoryRequestEnvVar: "64Mi", SecretInitMemoryLimitEnvVar: "128Mi",
+			},
+			wantCPURequest:    "20m",
+			wantMemoryRequest: "64Mi",
+		},
+	}
+
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			for key, value := range tt.envVars {
+				viper.Set(key, value)
+			}
+			t.Cleanup(viper.Reset)
+			SetSecretInitConfigDefaults()
+
+			secretInitConfig := LoadSecretInitConfig(map[string]string{})
+
+			assert.Equal(t, tt.wantCPURequest, secretInitConfig.CPURequest.String())
+			assert.Equal(t, tt.wantMemoryRequest, secretInitConfig.MemoryRequest.String())
 		})
 	}
 }

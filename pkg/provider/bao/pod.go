@@ -21,13 +21,11 @@ import (
 	"strconv"
 	"strings"
 
-	"emperror.dev/errors"
 	secretInitCommon "github.com/bank-vaults/secret-init/pkg/common"
 	baoinjector "github.com/bank-vaults/vault-sdk/injector/bao"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	kubeVer "k8s.io/apimachinery/pkg/version"
 	"k8s.io/client-go/kubernetes"
 
@@ -152,21 +150,11 @@ func (m *mutator) MutatePod(ctx context.Context, mutateRequest provider.PodMutat
 			if m.config.AgentConfigMap != "" {
 				agentConfigMapName = m.config.AgentConfigMap
 			} else {
-				configMap := m.getConfigMapForBaoAgent(mutateRequest.Pod)
-				agentConfigMapName = configMap.Name
-				if !mutateRequest.DryRun {
-					_, err := mutateRequest.K8sClient.CoreV1().ConfigMaps(m.config.ObjectNamespace).Create(ctx, configMap, metav1.CreateOptions{})
-					if err != nil {
-						if apierrors.IsAlreadyExists(err) {
-							_, err = mutateRequest.K8sClient.CoreV1().ConfigMaps(m.config.ObjectNamespace).Update(ctx, configMap, metav1.UpdateOptions{})
-							if err != nil {
-								return errors.WrapIf(err, "failed to update ConfigMap for config")
-							}
-						} else {
-							return errors.WrapIf(err, "failed to create ConfigMap for config")
-						}
-					}
+				// A ConfigMap could not be owned by the pod, which has no UID at admission, so it would outlive it.
+				if mutateRequest.Pod.Annotations == nil {
+					mutateRequest.Pod.Annotations = map[string]string{}
 				}
+				mutateRequest.Pod.Annotations[appCommon.BaoAgentGeneratedConfigAnnotation] = fmt.Sprintf(AgentConfig, m.config.BaoNamespace, m.config.Path, m.config.Role)
 			}
 		}
 
@@ -603,7 +591,7 @@ func (m *mutator) getInitContainers(originalContainers []corev1.Container, podSe
 			MountPath: "/bao/agent/",
 		})
 
-		if m.config.CtConfigMap == "" {
+		if m.config.CtConfigMap == "" && m.config.AgentConfigMap != "" {
 			containerVolMounts = append(containerVolMounts, corev1.VolumeMount{
 				Name:      "agent-secrets",
 				MountPath: m.config.ConfigfilePath,
@@ -718,33 +706,6 @@ func (m *mutator) getContainers(podSecurityContext *corev1.PodSecurityContext, w
 	return containers
 }
 
-func (m *mutator) getConfigMapForBaoAgent(pod *corev1.Pod) *corev1.ConfigMap {
-	ownerReferences := pod.GetOwnerReferences()
-	name := pod.GetName()
-	// If we have no name we are probably part of some controller,
-	// try to get the name of the owner controller.
-	if name == "" {
-		if len(ownerReferences) > 0 {
-			if strings.Contains(ownerReferences[0].Name, "-") {
-				generateNameSlice := strings.Split(ownerReferences[0].Name, "-")
-				name = strings.Join(generateNameSlice[:len(generateNameSlice)-1], "-")
-			} else {
-				name = ownerReferences[0].Name
-			}
-		}
-	}
-
-	return &corev1.ConfigMap{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:            name + "-bao-agent-config",
-			OwnerReferences: ownerReferences,
-		},
-		Data: map[string]string{
-			"config.hcl": fmt.Sprintf(AgentConfig, m.config.BaoNamespace, m.config.Path, m.config.Role),
-		},
-	}
-}
-
 func (m *mutator) getVolumes(existingVolumes []corev1.Volume, agentConfigMapName string) []corev1.Volume {
 	m.logger.Debug("Add generic volumes to podspec")
 
@@ -761,15 +722,30 @@ func (m *mutator) getVolumes(existingVolumes []corev1.Volume, agentConfigMapName
 
 	if m.config.UseAgent || m.config.CtConfigMap != "" {
 		m.logger.Debug("Add bao agent volumes to podspec")
-		volumes = append(volumes, corev1.Volume{
-			Name: "bao-agent-config",
-			VolumeSource: corev1.VolumeSource{
-				ConfigMap: &corev1.ConfigMapVolumeSource{
-					LocalObjectReference: corev1.LocalObjectReference{
-						Name: agentConfigMapName,
-					},
+
+		volumeSource := corev1.VolumeSource{
+			ConfigMap: &corev1.ConfigMapVolumeSource{
+				LocalObjectReference: corev1.LocalObjectReference{
+					Name: agentConfigMapName,
 				},
 			},
+		}
+		if agentConfigMapName == "" {
+			volumeSource = corev1.VolumeSource{
+				DownwardAPI: &corev1.DownwardAPIVolumeSource{
+					Items: []corev1.DownwardAPIVolumeFile{{
+						Path: "config.hcl",
+						FieldRef: &corev1.ObjectFieldSelector{
+							FieldPath: fmt.Sprintf("metadata.annotations['%s']", appCommon.BaoAgentGeneratedConfigAnnotation),
+						},
+					}},
+				},
+			}
+		}
+
+		volumes = append(volumes, corev1.Volume{
+			Name:         "bao-agent-config",
+			VolumeSource: volumeSource,
 		})
 	}
 

@@ -88,18 +88,6 @@ func LoadSecretInitConfig(annotations map[string]string) SecretInitConfig {
 
 	secretInitConfig.LogLevel = viper.GetString(SecretInitLogLevelEnvVar)
 
-	if val, err := resource.ParseQuantity(viper.GetString(SecretInitCPURequestEnvVar)); err == nil {
-		secretInitConfig.CPURequest = val
-	} else {
-		secretInitConfig.CPURequest = resource.MustParse("100m")
-	}
-
-	if val, err := resource.ParseQuantity(viper.GetString(SecretInitMemoryRequestEnvVar)); err == nil {
-		secretInitConfig.MemoryRequest = val
-	} else {
-		secretInitConfig.MemoryRequest = resource.MustParse("128Mi")
-	}
-
 	if val, err := resource.ParseQuantity(viper.GetString(SecretInitCPULimitEnvVar)); err == nil {
 		secretInitConfig.CPULimit = val
 	} else {
@@ -112,7 +100,29 @@ func LoadSecretInitConfig(annotations map[string]string) SecretInitConfig {
 		secretInitConfig.MemoryLimit = resource.MustParse("256Mi")
 	}
 
+	if val, err := resource.ParseQuantity(viper.GetString(SecretInitCPURequestEnvVar)); err == nil {
+		secretInitConfig.CPURequest = val
+	} else {
+		secretInitConfig.CPURequest = defaultRequest("100m", secretInitConfig.CPULimit)
+	}
+
+	if val, err := resource.ParseQuantity(viper.GetString(SecretInitMemoryRequestEnvVar)); err == nil {
+		secretInitConfig.MemoryRequest = val
+	} else {
+		secretInitConfig.MemoryRequest = defaultRequest("256Mi", secretInitConfig.MemoryLimit)
+	}
+
 	return secretInitConfig
+}
+
+// defaultRequest caps a default at the limit, a request above it makes the API server reject the pod.
+func defaultRequest(value string, limit resource.Quantity) resource.Quantity {
+	request := resource.MustParse(value)
+	if request.Cmp(limit) > 0 {
+		return limit
+	}
+
+	return request
 }
 
 // SetSecretInitConfigDefaults registers the secret-init defaults and maps the

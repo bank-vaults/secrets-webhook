@@ -124,6 +124,7 @@ The following table lists the configurable parameters of the Helm chart.
 | `secretInit.repository` | string | `"ghcr.io/bank-vaults/secret-init"` | Container image repo that contains the secret-init container |
 | `secretInit.tag` | string | `"v0.4.0"` | Container image tag for the secret-init container |
 | `env` | object | `{}` | Custom environment variables available to webhook |
+| `envRaw` | list | `[]` | Raw environment variables for the webhook, a list of EnvVar entries (allows `valueFrom`) |
 | `initContainers` | list | `[]` | Containers to run before the webhook containers are started |
 | `metrics.enabled` | bool | `false` | Enable metrics service for the webhook |
 | `metrics.port` | int | `8443` | Metrics service port |
@@ -168,16 +169,22 @@ The following table lists the configurable parameters of the Helm chart.
 | `podsFailurePolicy` | string | `"Ignore"` |  |
 | `secretsFailurePolicy` | string | `"Ignore"` |  |
 | `apiSideEffectValue` | string | `"NoneOnDryRun"` | Webhook sideEffect value Check: <https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/#side-effects> |
+| `ignoreReleaseNamespace` | bool | `true` | Enables the webhook to ignore resources in the namespace it is deployed to. Set to `false` to enable mutations within the namespace the webhook runs in. |
 | `namespaceSelector` | object | `{}` | Namespace selector to use, will limit webhook scope (K8s version 1.15+) |
+| `matchConditions` | list | `[]` | Match conditions to use, CEL expressions that further limit webhook scope (K8s version 1.28+) Check: <https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/#matching-requests-matchconditions> |
 | `objectSelector` | object | `{}` | Object selector to use, will limit webhook scope (K8s version 1.15+) |
 | `secrets.objectSelector` | object | `{}` | Object selector for secrets (overrides `objectSelector`); Requires K8s 1.15+ |
 | `secrets.namespaceSelector` | object | `{}` | Namespace selector for secrets (overrides `objectSelector`); Requires K8s 1.15+ |
+| `secrets.matchConditions` | list | `[]` | Match conditions for secrets (overrides `matchConditions`); Requires K8s 1.28+ |
 | `pods.objectSelector` | object | `{}` | Object selector for secrets (overrides `objectSelector`); Requires K8s 1.15+ |
 | `pods.namespaceSelector` | object | `{}` | Namespace selector for secrets (overrides `objectSelector`); Requires K8s 1.15+ |
+| `pods.matchConditions` | list | `[]` | Match conditions for pods (overrides `matchConditions`); Requires K8s 1.28+ |
 | `configMaps.objectSelector` | object | `{}` | Object selector for secrets (overrides `objectSelector`); Requires K8s 1.15+ |
 | `configMaps.namespaceSelector` | object | `{}` | Namespace selector for secrets (overrides `objectSelector`); Requires K8s 1.15+ |
+| `configMaps.matchConditions` | list | `[]` | Match conditions for configmaps (overrides `matchConditions`); Requires K8s 1.28+ |
 | `customResources.objectSelector` | object | `{}` | Object selector for secrets (overrides `objectSelector`); Requires K8s 1.15+ |
 | `customResources.namespaceSelector` | object | `{}` | Namespace selector for secrets (overrides `objectSelector`); Requires K8s 1.15+ |
+| `customResources.matchConditions` | list | `[]` | Match conditions for custom resources (overrides `matchConditions`); Requires K8s 1.28+ |
 | `podDisruptionBudget.enabled` | bool | `true` | Enables PodDisruptionBudget |
 | `podDisruptionBudget.minAvailable` | int | `1` | Represents the number of Pods that must be available (integer or percentage) |
 | `timeoutSeconds` | bool | `false` | Webhook timeoutSeconds value |

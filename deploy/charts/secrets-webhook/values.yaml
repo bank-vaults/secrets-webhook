@@ -111,6 +111,13 @@ env: {}
   ## -- Define remote log server for secret-init
   # SECRET_INIT_LOG_SERVER: ""
 
+# -- Raw environment variables for the webhook, a list of EnvVar entries (allows `valueFrom`)
+envRaw: []
+  # - name: POD_NAMESPACE
+  #   valueFrom:
+  #     fieldRef:
+  #       fieldPath: metadata.namespace
+
 # -- Containers to run before the webhook containers are started
 initContainers: []
   # - name: init-myservice
@@ -268,6 +275,12 @@ namespaceSelector:
   # matchLabels:
   #   vault-injection: enabled
 
+# -- Match conditions to use, CEL expressions that further limit webhook scope (K8s version 1.28+)
+# Check: <https://kubernetes.io/docs/reference/access-authn-authz/extensible-admission-controllers/#matching-requests-matchconditions>
+matchConditions: []
+  # - name: has-provider-annotation
+  #   expression: 'has(object.metadata.annotations) && "secrets-webhook.security.bank-vaults.io/provider" in object.metadata.annotations'
+
 # -- Object selector to use, will limit webhook scope (K8s version 1.15+)
 objectSelector: {}
   # matchExpressions:
@@ -283,24 +296,32 @@ secrets:
   objectSelector: {}
   # -- Namespace selector for secrets (overrides `objectSelector`); Requires K8s 1.15+
   namespaceSelector: {}
+  # -- Match conditions for secrets (overrides `matchConditions`); Requires K8s 1.28+
+  matchConditions: []
 
 pods:
   # -- Object selector for secrets (overrides `objectSelector`); Requires K8s 1.15+
   objectSelector: {}
   # -- Namespace selector for secrets (overrides `objectSelector`); Requires K8s 1.15+
   namespaceSelector: {}
+  # -- Match conditions for pods (overrides `matchConditions`); Requires K8s 1.28+
+  matchConditions: []
 
 configMaps:
   # -- Object selector for secrets (overrides `objectSelector`); Requires K8s 1.15+
   objectSelector: {}
   # -- Namespace selector for secrets (overrides `objectSelector`); Requires K8s 1.15+
   namespaceSelector: {}
+  # -- Match conditions for configmaps (overrides `matchConditions`); Requires K8s 1.28+
+  matchConditions: []
 
 customResources:
   # -- Object selector for secrets (overrides `objectSelector`); Requires K8s 1.15+
   objectSelector: {}
   # -- Namespace selector for secrets (overrides `objectSelector`); Requires K8s 1.15+
   namespaceSelector: {}
+  # -- Match conditions for custom resources (overrides `matchConditions`); Requires K8s 1.28+
+  matchConditions: []
 
 podDisruptionBudget:
   # -- Enables PodDisruptionBudget

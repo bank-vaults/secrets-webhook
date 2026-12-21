@@ -57,8 +57,6 @@ spec:
   ca:
     secretName: {{ include "secrets-webhook.rootCACertificate" . }}
 
-{{- end }}
-{{- if or .Values.certificate.useCertManager .Values.certificate.servingCertificate }}
 ---
 
 # Finally, generate a serving certificate for the webhook to use

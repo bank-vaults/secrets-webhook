@@ -16,14 +16,18 @@ package bao
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
 
 	cmp "github.com/google/go-cmp/cmp"
 	v1 "github.com/google/go-containerregistry/pkg/v1"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	fake "k8s.io/client-go/kubernetes/fake"
 
@@ -680,6 +684,21 @@ func Test_mutator_mutatePod(t *testing.T) {
 		},
 	}
 
+	generatedAgentConfigAnnotations := map[string]string{
+		appCommon.BaoAgentGeneratedConfigAnnotation: fmt.Sprintf(AgentConfig, "", "", ""),
+	}
+
+	generatedAgentConfigVolumeSource := corev1.VolumeSource{
+		DownwardAPI: &corev1.DownwardAPIVolumeSource{
+			Items: []corev1.DownwardAPIVolumeFile{{
+				Path: "config.hcl",
+				FieldRef: &corev1.ObjectFieldSelector{
+					FieldPath: "metadata.annotations['secrets-webhook.security.bank-vaults.io/bao-agent-generated-config']",
+				},
+			}},
+		},
+	}
+
 	tests := []struct {
 		name      string
 		fields    fields
@@ -737,6 +756,7 @@ func Test_mutator_mutatePod(t *testing.T) {
 				},
 			},
 			wantedPod: &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{Annotations: generatedAgentConfigAnnotations},
 				Spec: corev1.PodSpec{
 					InitContainers: []corev1.Container{
 						{
@@ -848,14 +868,8 @@ func Test_mutator_mutatePod(t *testing.T) {
 							},
 						},
 						{
-							Name: "bao-agent-config",
-							VolumeSource: corev1.VolumeSource{
-								ConfigMap: &corev1.ConfigMapVolumeSource{
-									LocalObjectReference: corev1.LocalObjectReference{
-										Name: "-bao-agent-config",
-									},
-								},
-							},
+							Name:         "bao-agent-config",
+							VolumeSource: generatedAgentConfigVolumeSource,
 						},
 						{
 							Name: "ct-secrets",
@@ -938,6 +952,7 @@ func Test_mutator_mutatePod(t *testing.T) {
 				},
 			},
 			wantedPod: &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{Annotations: generatedAgentConfigAnnotations},
 				Spec: corev1.PodSpec{
 					InitContainers: []corev1.Container{
 						{
@@ -1049,14 +1064,8 @@ func Test_mutator_mutatePod(t *testing.T) {
 							},
 						},
 						{
-							Name: "bao-agent-config",
-							VolumeSource: corev1.VolumeSource{
-								ConfigMap: &corev1.ConfigMapVolumeSource{
-									LocalObjectReference: corev1.LocalObjectReference{
-										Name: "-bao-agent-config",
-									},
-								},
-							},
+							Name:         "bao-agent-config",
+							VolumeSource: generatedAgentConfigVolumeSource,
 						},
 						{
 							Name: "ct-secrets",
@@ -1308,6 +1317,7 @@ func Test_mutator_mutatePod(t *testing.T) {
 				},
 			},
 			wantedPod: &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{Annotations: generatedAgentConfigAnnotations},
 				Spec: corev1.PodSpec{
 					InitContainers: []corev1.Container{
 						{
@@ -1431,14 +1441,8 @@ func Test_mutator_mutatePod(t *testing.T) {
 							},
 						},
 						{
-							Name: "bao-agent-config",
-							VolumeSource: corev1.VolumeSource{
-								ConfigMap: &corev1.ConfigMapVolumeSource{
-									LocalObjectReference: corev1.LocalObjectReference{
-										Name: "-bao-agent-config",
-									},
-								},
-							},
+							Name:         "bao-agent-config",
+							VolumeSource: generatedAgentConfigVolumeSource,
 						},
 						{
 							Name: "ct-secrets",
@@ -1534,6 +1538,7 @@ func Test_mutator_mutatePod(t *testing.T) {
 				},
 			},
 			wantedPod: &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{Annotations: generatedAgentConfigAnnotations},
 				Spec: corev1.PodSpec{
 					InitContainers: []corev1.Container{
 						{
@@ -1656,14 +1661,8 @@ func Test_mutator_mutatePod(t *testing.T) {
 							},
 						},
 						{
-							Name: "bao-agent-config",
-							VolumeSource: corev1.VolumeSource{
-								ConfigMap: &corev1.ConfigMapVolumeSource{
-									LocalObjectReference: corev1.LocalObjectReference{
-										Name: "-bao-agent-config",
-									},
-								},
-							},
+							Name:         "bao-agent-config",
+							VolumeSource: generatedAgentConfigVolumeSource,
 						},
 						{
 							Name: "ct-secrets",
@@ -1913,6 +1912,83 @@ func Test_mutator_mutatePod(t *testing.T) {
 			if !cmp.Equal(ttp.args.pod, ttp.wantedPod) {
 				t.Errorf("MutatingWebhook.MutatePod() = diff %v", cmp.Diff(ttp.args.pod, ttp.wantedPod))
 			}
+		})
+	}
+}
+
+func Test_mutator_mutatePod_generatedAgentConfig(t *testing.T) {
+	tests := map[string]Config{
+		"agent":           {UseAgent: true},
+		"consul template": {CtConfigMap: "config-map-test"},
+	}
+
+	for name, config := range tests {
+		t.Run(name, func(t *testing.T) {
+			client := fake.NewClientset()
+			pod := &corev1.Pod{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:        "app",
+					Namespace:   "tenant",
+					Annotations: map[string]string{appCommon.BaoAgentGeneratedConfigAnnotation: "tenant-supplied"},
+				},
+				Spec: corev1.PodSpec{
+					Containers: []corev1.Container{{
+						Name:         "app",
+						Image:        "myimage",
+						Command:      []string{"/bin/bash"},
+						Env:          []corev1.EnvVar{{Name: "SECRET", Value: "bao:secret/data/app#key"}},
+						VolumeMounts: []corev1.VolumeMount{{Name: "kube-api-access", MountPath: "/var/run/secrets/kubernetes.io/serviceaccount"}},
+					}},
+					Volumes: []corev1.Volume{{Name: "kube-api-access"}},
+				},
+			}
+			config.ServiceAccountTokenVolumeName = "/var/run/secrets/kubernetes.io/serviceaccount"
+			config.ObjectNamespace = "tenant"
+			config.BaoNamespace = "team-a"
+			config.Path = "kubernetes"
+			config.Role = "app-role"
+			mutator := mutator{config: &config, logger: slog.Default()}
+
+			err := mutator.MutatePod(t.Context(), provider.PodMutateRequest{
+				Pod:       pod,
+				K8sClient: client,
+				Registry:  &MockRegistry{},
+			})
+			require.NoError(t, err)
+
+			configMaps, err := client.CoreV1().ConfigMaps(metav1.NamespaceAll).List(t.Context(), metav1.ListOptions{})
+			require.NoError(t, err)
+			assert.Empty(t, configMaps.Items)
+
+			generated := pod.Annotations[appCommon.BaoAgentGeneratedConfigAnnotation]
+			assert.NotContains(t, generated, "tenant-supplied")
+			assert.Contains(t, generated, `namespace = "team-a"`)
+			assert.Contains(t, generated, `mount_path = "auth/kubernetes"`)
+			assert.Contains(t, generated, `role = "app-role"`)
+
+			volumeNames := []string{}
+			for _, volume := range pod.Spec.Volumes {
+				volumeNames = append(volumeNames, volume.Name)
+			}
+			for _, container := range append(pod.Spec.InitContainers, pod.Spec.Containers...) {
+				for _, mount := range container.VolumeMounts {
+					assert.Contains(t, volumeNames, mount.Name, "container %s mounts a volume the pod does not define", container.Name)
+				}
+			}
+
+			assert.Contains(t, pod.Spec.Volumes, corev1.Volume{
+				Name: "bao-agent-config",
+				VolumeSource: corev1.VolumeSource{
+					DownwardAPI: &corev1.DownwardAPIVolumeSource{
+						Items: []corev1.DownwardAPIVolumeFile{{
+							Path: "config.hcl",
+							FieldRef: &corev1.ObjectFieldSelector{
+								FieldPath: "metadata.annotations['secrets-webhook.security.bank-vaults.io/bao-agent-generated-config']",
+							},
+						}},
+					},
+				},
+			})
 		})
 	}
 }
