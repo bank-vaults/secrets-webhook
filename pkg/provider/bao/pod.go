@@ -591,7 +591,7 @@ func (m *mutator) getInitContainers(originalContainers []corev1.Container, podSe
 			MountPath: "/bao/agent/",
 		})
 
-		if m.config.CtConfigMap == "" {
+		if m.config.CtConfigMap == "" && m.config.AgentConfigMap != "" {
 			containerVolMounts = append(containerVolMounts, corev1.VolumeMount{
 				Name:      "agent-secrets",
 				MountPath: m.config.ConfigfilePath,

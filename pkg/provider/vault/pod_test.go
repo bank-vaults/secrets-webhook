@@ -1934,13 +1934,16 @@ func Test_mutator_mutatePod_generatedAgentConfig(t *testing.T) {
 				},
 				Spec: corev1.PodSpec{
 					Containers: []corev1.Container{{
-						Name:    "app",
-						Image:   "myimage",
-						Command: []string{"/bin/bash"},
-						Env:     []corev1.EnvVar{{Name: "SECRET", Value: "vault:secret/data/app#key"}},
+						Name:         "app",
+						Image:        "myimage",
+						Command:      []string{"/bin/bash"},
+						Env:          []corev1.EnvVar{{Name: "SECRET", Value: "vault:secret/data/app#key"}},
+						VolumeMounts: []corev1.VolumeMount{{Name: "kube-api-access", MountPath: "/var/run/secrets/kubernetes.io/serviceaccount"}},
 					}},
+					Volumes: []corev1.Volume{{Name: "kube-api-access"}},
 				},
 			}
+			config.ServiceAccountTokenVolumeName = "/var/run/secrets/kubernetes.io/serviceaccount"
 			config.ObjectNamespace = "tenant"
 			config.VaultNamespace = "team-a"
 			config.Path = "kubernetes"
@@ -1963,6 +1966,16 @@ func Test_mutator_mutatePod_generatedAgentConfig(t *testing.T) {
 			assert.Contains(t, generated, `namespace = "team-a"`)
 			assert.Contains(t, generated, `mount_path = "auth/kubernetes"`)
 			assert.Contains(t, generated, `role = "app-role"`)
+
+			volumeNames := []string{}
+			for _, volume := range pod.Spec.Volumes {
+				volumeNames = append(volumeNames, volume.Name)
+			}
+			for _, container := range append(pod.Spec.InitContainers, pod.Spec.Containers...) {
+				for _, mount := range container.VolumeMounts {
+					assert.Contains(t, volumeNames, mount.Name, "container %s mounts a volume the pod does not define", container.Name)
+				}
+			}
 
 			assert.Contains(t, pod.Spec.Volumes, corev1.Volume{
 				Name: "vault-agent-config",
