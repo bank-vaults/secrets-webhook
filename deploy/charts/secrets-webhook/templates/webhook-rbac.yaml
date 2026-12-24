@@ -27,7 +27,6 @@ rules:
       - ""
     resources:
       - secrets
-      - configmaps
     verbs:
       - "get"
     {{- if .Values.secretsMutation }}
@@ -36,16 +35,15 @@ rules:
   - apiGroups:
       - ""
     resources:
-      - serviceaccounts
+      - configmaps
     verbs:
       - "get"
   - apiGroups:
       - ""
     resources:
-      - configmaps
+      - serviceaccounts
     verbs:
-      - "create"
-      - "update"
+      - "get"
   - apiGroups:
       - ""
     resources:
