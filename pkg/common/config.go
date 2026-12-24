@@ -125,6 +125,7 @@ func SetConfigDefaults() {
 	viper.SetDefault(DefaultImagePullSecretNSEnvVar, "")
 	viper.SetDefault(TLSCertFileEnvVar, "")
 	viper.SetDefault(TLSPrivateKeyFileEnvVar, "")
+	viper.SetDefault(TLSClientCAFileEnvVar, "")
 	viper.SetDefault(ListenAddressEnvVar, ":8443")
 	viper.SetDefault(TelemetryListenAddressEnvVar, "")
 

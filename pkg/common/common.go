@@ -164,6 +164,7 @@ const (
 	DefaultImagePullSecretNSEnvVar      = "default_image_pull_secret_namespace"
 	TLSCertFileEnvVar                   = "tls_cert_file"
 	TLSPrivateKeyFileEnvVar             = "tls_private_key_file"
+	TLSClientCAFileEnvVar               = "tls_client_ca_file"
 	ListenAddressEnvVar                 = "listen_address"
 	TelemetryListenAddressEnvVar        = "telemetry_listen_address"
 	LogLevelEnvVar                      = "log_level"
