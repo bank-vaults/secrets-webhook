@@ -18,6 +18,7 @@ package e2e
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -114,7 +115,7 @@ func TestMain(m *testing.M) {
 		testenv.Setup(useNamespace("default"))
 	}
 
-	testenv.Setup(installVault, waitForVaultTLS)
+	testenv.Setup(installVault, waitForVaultTLS, waitForVaultConfig)
 	testenv.Finish(uninstallVault)
 
 	os.Exit(testenv.Run(m))
@@ -288,6 +289,29 @@ func waitForVaultTLS(ctx context.Context, cfg *envconf.Config) (context.Context,
 	err := wait.For(conditions.New(cfg.Client().Resources()).ResourcesFound(vaultTLSSecrets), wait.WithTimeout(defaultTimeout))
 	if err != nil {
 		return ctx, err
+	}
+
+	return ctx, nil
+}
+
+// waitForVaultConfig waits until the webhook can read secrets from Vault,
+// because the configurer sets up Vault only after the Vault pod is ready.
+func waitForVaultConfig(ctx context.Context, cfg *envconf.Config) (context.Context, error) {
+	dryRun := func(opts *metav1.CreateOptions) { opts.DryRun = []string{metav1.DryRunAll} }
+
+	var lastErr error
+
+	err := wait.For(func(ctx context.Context) (bool, error) {
+		lastErr = decoder.DecodeEachFile(
+			ctx, os.DirFS("test"), "secret-vault.yaml",
+			decoder.CreateHandler(cfg.Client().Resources(), dryRun),
+			decoder.MutateNamespace(cfg.Namespace()),
+		)
+
+		return lastErr == nil, nil
+	}, wait.WithImmediate(), wait.WithTimeout(defaultTimeout))
+	if err != nil {
+		return ctx, fmt.Errorf("waiting for vault configuration: %w", errors.Join(err, lastErr))
 	}
 
 	return ctx, nil
