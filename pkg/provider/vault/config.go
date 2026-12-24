@@ -16,10 +16,8 @@ package vault
 
 import (
 	"fmt"
-	"html/template"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 
 	"emperror.dev/errors"
@@ -430,24 +428,17 @@ func loadConfig(obj metav1.Object) (Config, error) {
 		config.Token = viper.GetString(common.VaultTokenEnvVar)
 	}
 
-	// parse resulting config.Role as potential template with fields of config
-	tmpl, err := template.New("vaultRole").Option("missingkey=error").Parse(config.Role)
-	if err != nil {
-		return Config{}, errors.Wrap(err, "error parsing vault_role")
-	}
-
-	var vRoleBuf strings.Builder
-	if err = tmpl.Execute(&vRoleBuf, map[string]string{
+	role, err := common.RenderRole(config.Role, map[string]string{
 		"authmethod":     config.AuthMethod,
 		"name":           obj.GetName(),
 		"namespace":      config.ObjectNamespace,
 		"path":           config.Path,
 		"serviceaccount": config.VaultServiceAccount,
-	}); err != nil {
+	})
+	if err != nil {
 		return Config{}, errors.Wrap(err, "error templating vault_role")
 	}
-
-	config.Role = vRoleBuf.String()
+	config.Role = role
 	slog.Debug(fmt.Sprintf("config.Role = '%s'", config.Role))
 
 	return config, nil

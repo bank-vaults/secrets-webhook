@@ -16,10 +16,8 @@ package bao
 
 import (
 	"fmt"
-	"html/template"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 
 	"emperror.dev/errors"
@@ -342,24 +340,17 @@ func LoadConfig(obj metav1.Object) (Config, error) {
 		config.Token = viper.GetString(common.BaoTokenEnvVar)
 	}
 
-	// parse resulting config.Role as potential template with fields of Config
-	tmpl, err := template.New("baoRole").Option("missingkey=error").Parse(config.Role)
-	if err != nil {
-		return Config{}, errors.Wrap(err, "error parsing bao_role")
-	}
-
-	var vRoleBuf strings.Builder
-	if err = tmpl.Execute(&vRoleBuf, map[string]string{
+	role, err := common.RenderRole(config.Role, map[string]string{
 		"authmethod":     config.AuthMethod,
 		"name":           obj.GetName(),
 		"namespace":      config.ObjectNamespace,
 		"path":           config.Path,
 		"serviceaccount": config.BaoServiceAccount,
-	}); err != nil {
+	})
+	if err != nil {
 		return Config{}, errors.Wrap(err, "error templating bao_role")
 	}
-
-	config.Role = vRoleBuf.String()
+	config.Role = role
 	slog.Debug(fmt.Sprintf("config.Role = '%s'", config.Role))
 
 	return config, nil

@@ -20,6 +20,7 @@ import (
 
 	"github.com/spf13/viper"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/bank-vaults/secrets-webhook/pkg/common"
@@ -123,4 +124,9 @@ func TestLoadConfig_AddressHardening(t *testing.T) {
 			assert.Equal(t, ttp.wantSkipVerify, config.SkipVerify)
 		})
 	}
+}
+
+func TestLoadConfig_RejectsLoopsInRole(t *testing.T) {
+	_, err := LoadConfig(&metav1.ObjectMeta{Annotations: map[string]string{common.BaoRoleAnnotation: "{{ range 3 }}x{{ end }}"}})
+	require.ErrorContains(t, err, "error templating bao_role")
 }
