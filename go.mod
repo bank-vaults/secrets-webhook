@@ -11,7 +11,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.53.2
 	github.com/aws/aws-sdk-go-v2/service/ssm v1.86.2
 	github.com/bank-vaults/secret-init v0.5.0
-	github.com/bank-vaults/vault-sdk v0.13.0
+	github.com/bank-vaults/vault-sdk v0.13.1
 	github.com/fsnotify/fsnotify v1.10.1
 	github.com/google/go-cmp v0.7.0
 	github.com/google/go-containerregistry v0.22.1

@@ -22,6 +22,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -60,6 +61,8 @@ func newMutatorWithFakeServer(t *testing.T) (*mutator, string) {
 			_, _ = fmt.Fprintf(w, `{"auth":{"client_token":%q}}`, webhookClientToken)
 		case "/v1/secret/data/tenant":
 			_, _ = fmt.Fprint(w, `{"data":{"data":{"password":"secret"},"metadata":{}}}`)
+		case "/v1/secret/data/large":
+			_, _ = fmt.Fprintf(w, `{"data":{"data":{"value":%q},"metadata":{}}}`, strings.Repeat("x", 1<<20))
 		case "/v1/auth/token/lookup-self":
 			_, _ = fmt.Fprintf(w, `{"data":{"accessor":"accessor","id":%q}}`, r.Header.Get("X-Vault-Token"))
 		default:
@@ -108,6 +111,11 @@ func TestMutate_ObjectReferencesCannotReachTheWebhook(t *testing.T) {
 			key:       "KEY",
 			reference: "vault:auth/token/lookup-self#id",
 			wantErr:   "exposes the client token to untrusted references",
+		},
+		"template value that contains itself": {
+			key:       "KEY",
+			reference: `vault:secret/data/tenant#${ $d := dict }${ $_ := set $d "a" $d }${ $d }`,
+			wantErr:   "nested too deeply",
 		},
 	}
 
@@ -159,4 +167,32 @@ func TestMutateSecret_ObjectReferencesResolveSecretData(t *testing.T) {
 	err := m.MutateSecret(t.Context(), provider.SecretMutateRequest{Secret: secret, K8sClient: fake.NewClientset(), K8sNamespace: "webhook"})
 	require.NoError(t, err)
 	assert.Equal(t, map[string][]byte{"KEY": []byte("secret"), "TEMPLATE": []byte("SECRET")}, secret.Data)
+}
+
+func TestInlineReferencesInCustomResource(t *testing.T) {
+	m, _ := newMutatorWithFakeServer(t)
+
+	tests := map[string]struct{ value, want, wantErr string }{
+		"resolves":      {value: "user:${vault:secret/data/tenant#password}@${vault:secret/data/tenant#${.password | upper}}", want: "user:secret@SECRET"},
+		"limits copies": {value: strings.Repeat("${vault:secret/data/large#value}", 20), wantErr: "untrusted references need too much time or memory"},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			object := &unstructured.Unstructured{Object: map[string]interface{}{
+				"apiVersion": "example.com/v1",
+				"kind":       "Thing",
+				"metadata":   map[string]interface{}{"name": "object", "namespace": "tenant"},
+				"spec":       map[string]interface{}{"key": tt.value},
+			}}
+
+			err := m.MutateObject(t.Context(), provider.ObjectMutateRequest{Object: object, K8sClient: fake.NewClientset(), K8sNamespace: "webhook"})
+			if tt.wantErr != "" {
+				require.ErrorContains(t, err, tt.wantErr)
+
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, map[string]interface{}{"key": tt.want}, object.Object["spec"])
+		})
+	}
 }

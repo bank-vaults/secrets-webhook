@@ -17,7 +17,6 @@ package bao
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	baoinjector "github.com/bank-vaults/vault-sdk/injector/bao"
 
@@ -60,25 +59,13 @@ func traverseObject(ctx context.Context, o interface{}, injector *baoinjector.Se
 	for e := range iterator {
 		switch s := e.Get().(type) {
 		case string:
-			if isValidPrefix(s) {
+			if isValidPrefix(s) || baoinjector.HasInlineBaoDelimiters(s) {
 				dataFromBao, err := injector.GetDataFromBaoWithContext(ctx, map[string]string{"data": s})
 				if err != nil {
 					return err
 				}
 
 				e.Set(dataFromBao["data"])
-			} else if baoinjector.HasInlineBaoDelimiters(s) {
-				dataFromBao := s
-				for _, baoSecretReference := range baoinjector.FindInlineBaoDelimiters(s) {
-					mapData, err := injector.GetDataFromBaoWithContext(ctx, map[string]string{"data": baoSecretReference[1]})
-					if err != nil {
-						return err
-					}
-
-					dataFromBao = strings.ReplaceAll(dataFromBao, baoSecretReference[0], mapData["data"])
-				}
-
-				e.Set(dataFromBao)
 			}
 
 		case map[string]interface{}, []interface{}:

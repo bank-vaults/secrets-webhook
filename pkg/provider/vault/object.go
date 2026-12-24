@@ -17,7 +17,6 @@ package vault
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	vaultinjector "github.com/bank-vaults/vault-sdk/injector/vault"
 
@@ -60,25 +59,13 @@ func traverseObject(ctx context.Context, o interface{}, injector *vaultinjector.
 	for e := range iterator {
 		switch s := e.Get().(type) {
 		case string:
-			if isValidPrefix(s) {
+			if isValidPrefix(s) || vaultinjector.HasInlineVaultDelimiters(s) {
 				dataFromVault, err := injector.GetDataFromVaultWithContext(ctx, map[string]string{"data": s})
 				if err != nil {
 					return err
 				}
 
 				e.Set(dataFromVault["data"])
-			} else if vaultinjector.HasInlineVaultDelimiters(s) {
-				dataFromVault := s
-				for _, vaultSecretReference := range vaultinjector.FindInlineVaultDelimiters(s) {
-					mapData, err := injector.GetDataFromVaultWithContext(ctx, map[string]string{"data": vaultSecretReference[1]})
-					if err != nil {
-						return err
-					}
-
-					dataFromVault = strings.ReplaceAll(dataFromVault, vaultSecretReference[0], mapData["data"])
-				}
-
-				e.Set(dataFromVault)
 			}
 
 		case map[string]interface{}, []interface{}:
